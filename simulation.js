@@ -2,6 +2,7 @@
 // This file will handle the Matter.js physics engine, world, and rendering.
 
 import { Engine, Render, Runner, World, Bodies, Events } from 'matter-js';
+import { eventEmitter } from './EventEmitter.js';
 
 let engine;
 let world;
@@ -35,10 +36,10 @@ export function initSimulation(simulationContainer) {
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
             Runner.stop(runner);
-            console.log('Simulation paused due to tab being hidden.');
+            eventEmitter.emit('simulation:paused');
         } else {
             Runner.run(runner, engine);
-            console.log('Simulation resumed due to tab being visible.');
+            eventEmitter.emit('simulation:resumed');
         }
     });
 }

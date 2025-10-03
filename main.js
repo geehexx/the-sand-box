@@ -4,11 +4,10 @@
 // and then set up the main components of the simulation and UI.
 
 import { Engine, Render, Runner, World, Bodies, Mouse, MouseConstraint, Events, Body } from 'matter-js';
-import { setupStaticEnvironment, wallSensors } from './simulation.js';
-import { setupUI, gravityInput, frictionInput, playPauseButton, resetButton, forceChainsCheckbox, jansenCheckbox, graphContainer, graphCanvas, graphCtx, toolRadios, loadChallengeButton, challengeSelect } from './ui.js';
+import { initSimulation, setupStaticEnvironment } from './simulation.js';
+import { setupUI, frictionInput, playPauseButton, resetButton, toolRadios, loadChallengeButton, challengeSelect, challengePanel, challengeTitle, challengeObjective, challengeProgress, challengeResetButton, challengeExitButton, resultsOverlay, resultsRetryBtn, resultsMenuBtn } from './ui.js';
 import { challenges } from './ChallengeManager.js';
-import { initSimulation, setupStaticEnvironment, getEngine, getWorld, getRender, getRunner, wallSensors } from './simulation.js';
-import { setupUI, gravityInput, frictionInput, playPauseButton, resetButton, forceChainsCheckbox, jansenCheckbox, graphContainer, graphCanvas, graphCtx, toolRadios, loadChallengeButton, challengeSelect, challengePanel, challengeTitle, challengeObjective, challengeProgress, challengeResetButton, challengeExitButton, resultsOverlay, resultsRetryBtn, resultsMenuBtn } from './ui.js';
+import { handleVisibilityChange } from './utils.js';
 
 // CORE-01: Engine and Renderer Setup
 let engine = Engine.create();
@@ -32,19 +31,10 @@ const runner = Runner.create();
 Runner.run(runner, engine);
 
 // CORE-01.1: Handle Page Visibility to Pause/Resume Simulation
-document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-        Runner.stop(runner);
-        console.log('Simulation paused due to tab being hidden.');
-    } else {
-        Runner.run(runner, engine);
-        console.log('Simulation resumed due to tab being visible.');
-    }
-});
+handleVisibilityChange(runner, engine);
 initSimulation(container);
 
 // Initial setup of static environment
-setupStaticEnvironment(world, container, wallSensors);
 setupStaticEnvironment();
 
 // CORE-03: Dynamic Grain Particle System
@@ -220,32 +210,14 @@ challengeExitButton.addEventListener('click', () => {
 resultsRetryBtn.addEventListener('click', () => {
     resultsOverlay.style.display = 'none';
     if (activeChallenge) {
-function showResultsOverlay(message, score, currentChallengeId) {
-    resultsOverlay.style.display = 'flex';
-    // This function needs to be fully implemented, likely in ui.js
-    // For now, just showing the overlay.
-    console.log(message, `Score: ${score}`);
-
-    resultsRetryBtn.onclick = () => {
-        resultsOverlay.style.display = 'none';
-        loadChallengeButton.click(); // A simple way to reload the current challenge
-    };
-
-    resultsMenuBtn.onclick = () => {
-        resultsOverlay.style.display = 'none';
-        resetButton.click();
-        activeChallenge.setup(world, container);
-        challengePanel.style.display = 'block';
-        challengeTitle.textContent = activeChallenge.name;
-        challengeObjective.textContent = activeChallenge.description;
-        challengeProgress.textContent = "In Progress...";
+        // The logic for retrying a challenge should be handled in ui.js or ChallengeManager.js
+        // For now, we'll just reload the current challenge.
+        loadChallengeButton.click();
     }
 });
 
 resultsMenuBtn.addEventListener('click', () => {
     resultsOverlay.style.display = 'none';
     activeChallenge = null;
-    resetButton.click();
+    resetButton.click(); // Return to a clean simulation state
 });
-    };
-}

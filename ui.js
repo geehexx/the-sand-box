@@ -4,10 +4,12 @@
 
 import { World, Runner, Engine, Events, Mouse, MouseConstraint, Bodies, Body } from 'matter-js';
 import { getEngine, getWorld, getRender, getRunner, setupStaticEnvironment, wallSensors } from './simulation.js';
-import { challenges } from './ChallengeManager.js'; // Import challenges
+import { challenges, getChallenges } from './ChallengeManager.js'; // Import challenges and getChallenges
+import { userProgression } from './UserProgression.js';
+import { eventEmitter } from './EventEmitter.js';
 
 // UI Element References
-export const gravityInput = document.getElementById('gravity');
+export const gravityInput = document.getElementById('gravity-y');
 export const frictionInput = document.getElementById('friction');
 export const playPauseButton = document.getElementById('play-pause');
 export const resetButton = document.getElementById('reset');
@@ -37,6 +39,7 @@ export const resultsScore = document.getElementById('results-score');
 export const resultsRetryBtn = document.getElementById('results-retry-btn');
 export const resultsNextBtn = document.getElementById('results-next-btn');
 export const resultsMenuBtn = document.getElementById('results-menu-btn');
+export const overallProgress = document.getElementById('overall-progress');
 
 let isRunning = true;
 let particleInterval; // Will be set in main.js
@@ -50,7 +53,7 @@ export function setupUI(engine, runner, world, pInterval, friction, sensors) {
 
     // Gravity control
     gravityInput.addEventListener('input', (event) => {
-        engine.world.gravity.y = parseFloat(event.target.value);
+        eventEmitter.emit('ui:gravityChanged', { y: parseFloat(event.target.value) });
     });
 
     // Friction control (for new particles)
@@ -62,61 +65,49 @@ export function setupUI(engine, runner, world, pInterval, friction, sensors) {
     playPauseButton.addEventListener('click', () => {
         isRunning = !isRunning;
         if (isRunning) {
-            Runner.run(runner, engine);
+            eventEmitter.emit('ui:resumeSimulation');
             playPauseButton.textContent = 'Pause';
         } else {
-            Runner.stop(runner);
+            eventEmitter.emit('ui:pauseSimulation');
             playPauseButton.textContent = 'Play';
         }
     });
 
+    eventEmitter.on('simulation:paused', () => {
+        isRunning = false;
+        playPauseButton.textContent = 'Play';
+    });
+
+    eventEmitter.on('simulation:resumed', () => {
+        isRunning = true;
+        playPauseButton.textContent = 'Pause';
+    });
+
     // Reset control
     resetButton.addEventListener('click', () => {
-        Runner.stop(runner);
-        clearInterval(particleInterval);
-
-        World.clear(world, false);
-        Engine.clear(engine);
-
-        engine = Engine.create();
-        world = engine.world;
-        getRender().engine = engine; // Update render to use new engine
-        Runner.run(runner, engine);
-
-        setupStaticEnvironment();
-
-        wallSensors.forEach(sensor => sensor.pressure = 0);
-
-        engine.world.gravity.y = 1;
-        currentFriction = 0.05;
-
-        gravityInput.value = 1;
-        frictionInput.value = 0.05;
-        if (!isRunning) {
-            Runner.run(runner, engine);
-            isRunning = true;
-        }
-        playPauseButton.textContent = 'Pause';
-
-        particleInterval = setInterval(() => {
-            const x = Math.random() * getRender().canvas.clientWidth;
-            const particle = Bodies.circle(x, -30, 5, {
-                friction: currentFriction,
-                restitution: 0.4,
-                density: 0.1,
-                isRemovable: true
-            });
-            World.add(world, particle);
-        }, 100);
+        eventEmitter.emit('ui:resetSimulation');
     });
 
     // Populate challenge select dropdown
-    for (const challengeId in challenges) {
-        const option = document.createElement('option');
-        option.value = challengeId;
-        option.textContent = challenges[challengeId].name;
-        challengeSelect.appendChild(option);
+    function populateChallengeSelect() {
+        challengeSelect.innerHTML = '<option value="">-- Select a Challenge --</option>'; // Clear existing options
+        const availableChallenges = getChallenges();
+        availableChallenges.forEach(challenge => {
+            const option = document.createElement('option');
+            option.value = challenge.id;
+            let textContent = challenge.name;
+            if (challenge.completed) {
+                textContent += ` (Completed - Score: ${challenge.score})`;
+            } else if (!challenge.unlocked) {
+                textContent += ` (Locked)`;
+                option.disabled = true;
+            }
+            option.textContent = textContent;
+            challengeSelect.appendChild(option);
+        });
     }
+    populateChallengeSelect();
+    updateOverallProgress();
 
     // Challenge control buttons
     challengeResetButton.addEventListener('click', () => {
@@ -205,7 +196,14 @@ export function setupUI(engine, runner, world, pInterval, friction, sensors) {
     resultsMenuBtn.addEventListener('click', () => {
         resultsOverlay.style.display = 'none';
         // Logic to return to the main menu/simulation selection
+        // This will be handled by main.js
     });
+}
+
+function updateOverallProgress() {
+    const completedCount = userProgression.getCompletedChallenges().length;
+    const totalChallenges = Object.keys(challenges).length;
+    overallProgress.textContent = `Challenges Completed: ${completedCount} / ${totalChallenges}`;
 }
 
 export function showResultsOverlay(message, score, currentChallengeId, nextChallengeId = null) {
@@ -214,13 +212,21 @@ export function showResultsOverlay(message, score, currentChallengeId, nextChall
     updateStarRating(score);
 
     resultsRetryBtn.onclick = () => {
-        // Trigger reset and setup for current challenge
+        resultsOverlay.style.display = 'none';
+        // This will trigger the loadChallengeButton click in main.js
+        // which will handle the reset and setup for the current challenge.
+        // We need to ensure the current challenge is still selected.
+        challengeSelect.value = currentChallengeId;
+        loadChallengeButton.click();
     };
 
-    if (nextChallengeId) {
+    const nextChallenge = userProgression.getNextChallenge(currentChallengeId);
+    if (nextChallenge) {
         resultsNextBtn.style.display = 'block';
         resultsNextBtn.onclick = () => {
-            // Trigger setup for next challenge
+            resultsOverlay.style.display = 'none';
+            challengeSelect.value = nextChallenge;
+            loadChallengeButton.click();
         };
     } else {
         resultsNextBtn.style.display = 'none';

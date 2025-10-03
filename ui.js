@@ -3,7 +3,7 @@
 // tooltip management, and rendering of the Jansen Effect graph.
 
 import { World, Runner, Engine, Events, Mouse, MouseConstraint, Bodies, Body } from 'matter-js';
-import { getEngine, getWorld, getRender, getRunner, setupStaticEnvironment, wallSensors } from './simulation.js';
+import { engine, getWorld, getRender, getRunner, setupStaticEnvironment, wallSensors } from './simulation.js';
 import { challenges, getChallenges } from './ChallengeManager.js'; // Import challenges and getChallenges
 import { userProgression } from './UserProgression.js';
 import { eventEmitter } from './EventEmitter.js';
@@ -127,30 +127,16 @@ export function setupUI(engine, runner, world, pInterval, friction, sensors) {
         showForceChains = event.target.checked;
     });
 
-    Events.on(getRender(), 'afterRender', () => {
+    eventEmitter.on('simulation:forceChainsUpdated', (forceChains) => {
         if (!showForceChains) return;
 
         const context = getRender().context;
-        const pairs = engine.pairs.list;
-
         context.beginPath();
-
-        const maxForce = 5; 
-        for (let i = 0; i < pairs.length; i++) {
-            const pair = pairs[i];
-            if (!pair.isActive) continue;
-
-            const collision = pair.collision;
-            for (let j = 0; j < collision.supports.length; j++) {
-                const support = collision.supports[j];
-                const force = Math.min(collision.depth * 0.2, maxForce); 
-
-                if (force < 0.5) continue;
-
-                context.moveTo(support.x, support.y);
-                context.lineTo(support.x - collision.normal.x * force, support.y - collision.normal.y * force);
-            }
-        }
+        
+        forceChains.forEach(chain => {
+            context.moveTo(chain.x1, chain.y1);
+            context.lineTo(chain.x2, chain.y2);
+        });
         
         context.strokeStyle = 'rgba(255, 165, 0, 0.7)';
         context.lineWidth = 2;

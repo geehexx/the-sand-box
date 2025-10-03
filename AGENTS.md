@@ -20,8 +20,8 @@ This file provides guidance to agents when working with code in this repository.
 - **Removable Bodies:** Many dynamic bodies and user-drawn elements are marked with `isRemovable: true` for easy world clearing.
 - **Custom Mouse Tools:** `main.js` implements "draw walls" and "liquefaction" tools, with the liquefaction tool creating a temporary oscillating static body.
 - **Challenge Structure:** Challenges are objects with `setup`, `checkWinCondition`, and `calculateScore` methods, defining how they interact with the simulation.
-- **UI-Simulation Coupling:** `ui.js` directly accesses and manipulates Matter.js components and simulation state via exported functions/variables from `simulation.js` and parameters passed during `setupUI`.
-- **Duplicated Visibility Logic:** Both `main.js` and `simulation.js` contain `document.addEventListener('visibilitychange')` for pausing/resuming the simulation. This could be consolidated.
+- **UI-Simulation Coupling:** `ui.js` directly accesses and manipulates Matter.js components and simulation state via exported functions/variables from `simulation.js` and parameters passed during `setupUI`. This has been refactored to use `EventEmitter` for better decoupling.
+- **Duplicated Visibility Logic:** Both `main.js` and `simulation.js` contain `document.addEventListener('visibilitychange')` for pausing/resuming the simulation. This has been consolidated into `simulation.js`.
 
 ## Code Style
 - Uses ES Module imports/exports.

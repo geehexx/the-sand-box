@@ -4,8 +4,8 @@
 import { Engine, Render, Runner, World, Bodies, Events } from 'matter-js';
 import { eventEmitter } from './EventEmitter.js';
 
-let engine;
-let world;
+const engine = Engine.create();
+const world = engine.world;
 let render;
 let runner;
 let container;
@@ -13,9 +13,6 @@ const wallSensors = []; // Exported for access in main.js
 
 export function initSimulation(simulationContainer) {
     container = simulationContainer;
-
-    engine = Engine.create();
-    world = engine.world;
 
     render = Render.create({
         element: container,
@@ -42,6 +39,38 @@ export function initSimulation(simulationContainer) {
             eventEmitter.emit('simulation:resumed');
         }
     });
+
+    // Emit force chain data after each update
+    Events.on(engine, 'afterUpdate', () => {
+        const forceChainData = calculateForceChains(engine.pairs.list);
+        eventEmitter.emit('simulation:forceChainsUpdated', forceChainData);
+    });
+}
+
+function calculateForceChains(pairs) {
+    const forceChains = [];
+    const maxForce = 5; 
+
+    for (let i = 0; i < pairs.length; i++) {
+        const pair = pairs[i];
+        if (!pair.isActive) continue;
+
+        const collision = pair.collision;
+        for (let j = 0; j < collision.supports.length; j++) {
+            const support = collision.supports[j];
+            const force = Math.min(collision.depth * 0.2, maxForce); 
+
+            if (force < 0.5) continue;
+
+            forceChains.push({
+                x1: support.x,
+                y1: support.y,
+                x2: support.x - collision.normal.x * force,
+                y2: support.y - collision.normal.y * force
+            });
+        }
+    }
+    return forceChains;
 }
 
 export function setupStaticEnvironment() {
@@ -66,20 +95,4 @@ export function setupStaticEnvironment() {
     World.add(world, [ground, containingLeftWall, containingRightWall]);
 }
 
-export function getEngine() {
-    return engine;
-}
-
-export function getWorld() {
-    return world;
-}
-
-export function getRender() {
-    return render;
-}
-
-export function getRunner() {
-    return runner;
-}
-
-export { wallSensors };
+export { engine, world, render, runner, wallSensors };

@@ -3,36 +3,21 @@
 // It will initialize the Matter.js engine, renderer, and runner,
 // and then set up the main components of the simulation and UI.
 
-import { Engine, Render, Runner, World, Bodies, Mouse, MouseConstraint, Events, Body } from 'matter-js';
-import { initSimulation, setupStaticEnvironment } from './simulation.js';
-import { setupUI, frictionInput, playPauseButton, resetButton, toolRadios, loadChallengeButton, challengeSelect, challengePanel, challengeTitle, challengeObjective, challengeProgress, challengeResetButton, challengeExitButton, resultsOverlay, resultsRetryBtn, resultsMenuBtn } from './ui.js';
+import { Bodies, World } from 'matter-js';
+import { initSimulation, setupStaticEnvironment, engine, world, render, runner, wallSensors } from './simulation.js';
+import { setupUI, frictionInput, playPauseButton, resetButton, toolRadios, loadChallengeButton, challengeSelect, challengePanel, challengeTitle, challengeObjective, challengeProgress, challengeResetButton, challengeExitButton, resultsOverlay, resultsRetryBtn, resultsMenuBtn, showResultsOverlay } from './ui.js';
 import { challenges } from './ChallengeManager.js';
 import { handleVisibilityChange } from './utils.js';
-
-// CORE-01: Engine and Renderer Setup
-let engine = Engine.create();
-let world = engine.world;
+import { initMouseTools } from './mouseTools.js';
 
 const container = document.getElementById('simulation-container');
 
-const render = Render.create({
-    element: container,
-    engine: engine,
-    options: {
-        width: container.clientWidth,
-        height: container.clientHeight,
-        wireframes: false,
-        background: '#2c3e50'
-    }
-});
-
-Render.run(render);
-const runner = Runner.create();
-Runner.run(runner, engine);
+// CORE-01: Engine and Renderer Setup
+initSimulation(container);
 
 // CORE-01.1: Handle Page Visibility to Pause/Resume Simulation
-handleVisibilityChange(runner, engine);
-initSimulation(container);
+// This is now handled within simulation.js
+// handleVisibilityChange(runner, engine); 
 
 // Initial setup of static environment
 setupStaticEnvironment();
@@ -54,103 +39,11 @@ let particleInterval = setInterval(() => {
 setupUI(engine, runner, world, particleInterval, currentFriction, wallSensors);
 
 // Initialize mouse controls
-const mouse = Mouse.create(render.canvas);
-const mouseConstraint = MouseConstraint.create(engine, {
-    mouse: mouse,
-    constraint: {
-        stiffness: 0.2,
-        render: {
-            visible: false
-        }
-    }
-});
-World.add(world, mouseConstraint);
-
-// Mouse tool selection
-let currentTool = 'drag';
-toolRadios.forEach(radio => {
-    radio.addEventListener('change', () => {
-        currentTool = radio.value;
-        mouseConstraint.collisionFilter.mask = (currentTool === 'drag') ? 0xFFFFFFFF : 0x00000000;
-    });
-});
-
-let startPoint = null;
-let endPoint = null;
-let drawing = false;
-let vibrator = null;
-
-Events.on(render.canvas, 'mousedown', (event) => {
-    if (currentTool === 'draw') {
-        startPoint = { x: event.offsetX, y: event.offsetY };
-        drawing = true;
-    } else if (currentTool === 'vibrate') {
-        if (vibrator) {
-            World.remove(world, vibrator);
-        }
-        vibrator = Bodies.rectangle(event.offsetX, event.offsetY, 100, 20, { isStatic: true });
-        World.add(world, vibrator);
-        
-        // Remove vibrator after a few seconds
-        setTimeout(() => {
-            if (vibrator) {
-                World.remove(world, vibrator);
-                vibrator = null;
-            }
-        }, 5000);
-    }
-});
-
-Events.on(render.canvas, 'mousemove', (event) => {
-    if (!drawing) return;
-    endPoint = { x: event.offsetX, y: event.offsetY };
-});
-
-Events.on(render.canvas, 'mouseup', (event) => {
-    if (!drawing) return;
-    drawing = false;
-    if (startPoint && endPoint) {
-        const width = Math.abs(endPoint.x - startPoint.x);
-        const height = Math.abs(endPoint.y - startPoint.y);
-        if (width > 5 && height > 5) { // Avoid creating tiny walls
-            const newWall = Bodies.rectangle(
-                (startPoint.x + endPoint.x) / 2,
-                (startPoint.y + endPoint.y) / 2,
-                width,
-                height,
-                { isStatic: true, isRemovable: true }
-            );
-            World.add(world, newWall);
-        }
-    }
-    startPoint = null;
-    endPoint = null;
-});
-
-Events.on(render, 'afterRender', () => {
-    if (drawing && startPoint && endPoint) {
-        const context = render.context;
-        context.beginPath();
-        context.rect(startPoint.x, startPoint.y, endPoint.x - startPoint.x, endPoint.y - startPoint.y);
-        context.strokeStyle = 'rgba(255, 255, 255, 0.7)';
-        context.lineWidth = 1;
-        context.stroke();
-    }
-});
-
-// Add vibration logic to the engine's update loop
-Events.on(engine, 'beforeUpdate', () => {
-    if (vibrator) {
-        // Oscillate the vibrator body
-        const time = engine.timing.timestamp;
-        const newY = vibrator.position.y + Math.sin(time * 0.1) * 0.5;
-        Body.setPosition(vibrator, { x: vibrator.position.x, y: newY });
-    }
-});
+initMouseTools(engine, render, world, container, toolRadios);
 
 // Challenge Mode
 let activeChallenge = null;
-import { challenges } from './ChallengeManager.js';
+// import { challenges } from './ChallengeManager.js'; // Already imported above
 
 loadChallengeButton.addEventListener('click', () => {
     const selectedChallengeId = challengeSelect.value;
@@ -176,11 +69,11 @@ loadChallengeButton.addEventListener('click', () => {
 // Update challenge progress and check win condition
 Events.on(engine, 'afterUpdate', () => {
     if (activeChallenge) {
-        const result = activeChallenge.checkWinCondition(world);
+        const result = activeChallenge.checkWinCondition(world, { width: container.clientWidth, height: container.clientHeight });
         challengeProgress.textContent = result.message;
 
         if (result.win) {
-            const score = activeChallenge.calculateScore(world);
+            const score = activeChallenge.calculateScore(world, { width: container.clientWidth, height: container.clientHeight });
             showResultsOverlay(`Challenge "${activeChallenge.name}" Complete!`, score, challengeSelect.value);
             activeChallenge = null; // End challenge
             challengePanel.style.display = 'none';

@@ -1,6 +1,6 @@
-# AGENTS.md
+# Roo Rules Overview
 
-This file provides guidance to agents when working with code in this repository.
+This document provides an overview of the "Roo Rules" – internal conventions and architectural patterns that define how this project is built.
 
 ## Project Stack
 - **Language:** JavaScript (ES Modules)
@@ -20,13 +20,16 @@ This file provides guidance to agents when working with code in this repository.
 - **Removable Bodies:** Many dynamic bodies and user-drawn elements are marked with `isRemovable: true` for easy world clearing.
 - **Custom Mouse Tools:** `main.js` implements "draw walls" and "liquefaction" tools, with the liquefaction tool creating a temporary oscillating static body.
 - **Challenge Structure:** Challenges are objects with `setup`, `checkWinCondition`, and `calculateScore` methods, defining how they interact with the simulation.
-- **UI-Simulation Coupling:** `ui.js` directly accesses and manipulates Matter.js components and simulation state via exported functions/variables from `simulation.js` and parameters passed during `setupUI`. This has been refactored to use `EventEmitter` for better decoupling.
-- **Duplicated Visibility Logic:** Both `main.js` and `simulation.js` contain `document.addEventListener('visibilitychange')` for pausing/resuming the simulation. This has been consolidated into `simulation.js`.
+- **UI-Simulation Decoupling:** `ui.js` directly accesses and manipulates Matter.js components and simulation state via exported functions/variables from `simulation.js` and parameters passed during `setupUI`. This has been refactored to use `EventEmitter` for better decoupling.
+- **Duplicated Visibility Logic:** Both `main.js` and `simulation.js` contain `document.addEventListener('visibilitychange')` for pausing/resuming the simulation. This has been consolidated into `utils.js`.
 
 ## Code Style
 - Uses ES Module imports/exports.
 - Variable naming: `camelCase`.
 - Constants: `UPPER_CASE` for global constants (e.g., `Math.PI`).
+
+## Version Control
+- **Git MV Usage:** Always use `git mv` for file renames and moves to preserve file history. See [Version Control Best Practices](version-control.md) for details.
 
 ## Testing
 - No dedicated testing framework. Challenge win conditions (`checkWinCondition` and `calculateScore` methods) serve as internal validation for challenge success.

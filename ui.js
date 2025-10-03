@@ -1,9 +1,11 @@
-// ui.js
-// This file will handle all UI-related logic, including event listeners for controls,
-// tooltip management, and rendering of the Jansen Effect graph.
+/**
+ * @file This file handles all UI-related logic, including event listeners for controls,
+ * tooltip management, and rendering of the Jansen Effect graph.
+ * @author Your Name <you@example.com>
+ */
 
 import { World, Runner, Engine, Events, Mouse, MouseConstraint, Bodies, Body } from 'matter-js';
-import { engine, getWorld, getRender, getRunner, setupStaticEnvironment, wallSensors } from './simulation.js';
+import { engine, getWorld, getRender, getRunner, setupStaticEnvironment } from './simulation.js';
 import { challenges, getChallenges } from './ChallengeManager.js'; // Import challenges and getChallenges
 import { userProgression } from './UserProgression.js';
 import { eventEmitter } from './EventEmitter.js';
@@ -42,15 +44,15 @@ export const resultsMenuBtn = document.getElementById('results-menu-btn');
 export const overallProgress = document.getElementById('overall-progress');
 
 let isRunning = true;
-let particleInterval; // Will be set in main.js
-let currentFriction; // Will be set in main.js
+let currentFriction = 0.05; // Default friction
+let wallSensors = [];
 
-export function setupUI(engine, runner, world, pInterval, friction, sensors) {
-    particleInterval = pInterval;
-    currentFriction = friction;
-    wallSensors.length = 0;
-    wallSensors.push(...sensors);
-
+/**
+ * Sets up all UI controls and event listeners for interacting with the simulation.
+ * This includes gravity, friction, play/pause, reset, force chain visualization,
+ * Jansen Effect graph, and challenge-related UI.
+ */
+export function setupUI() {
     // Gravity control
     gravityInput.addEventListener('input', (event) => {
         eventEmitter.emit('ui:gravityChanged', { y: parseFloat(event.target.value) });
@@ -59,6 +61,7 @@ export function setupUI(engine, runner, world, pInterval, friction, sensors) {
     // Friction control (for new particles)
     frictionInput.addEventListener('input', (event) => {
         currentFriction = parseFloat(event.target.value);
+        eventEmitter.emit('ui:frictionChanged', { friction: currentFriction });
     });
 
     // Play/Pause control
@@ -88,7 +91,14 @@ export function setupUI(engine, runner, world, pInterval, friction, sensors) {
         eventEmitter.emit('ui:resetSimulation');
     });
 
-    // Populate challenge select dropdown
+    eventEmitter.on('simulation:staticEnvironmentReady', (data) => {
+        wallSensors = data.wallSensors;
+    });
+
+    /**
+     * Populates the challenge selection dropdown with available challenges.
+     * Displays challenge status (completed, locked) and scores.
+     */
     function populateChallengeSelect() {
         challengeSelect.innerHTML = '<option value="">-- Select a Challenge --</option>'; // Clear existing options
         const availableChallenges = getChallenges();
@@ -186,12 +196,22 @@ export function setupUI(engine, runner, world, pInterval, friction, sensors) {
     });
 }
 
+/**
+ * Updates the overall progress display for challenges.
+ */
 function updateOverallProgress() {
     const completedCount = userProgression.getCompletedChallenges().length;
     const totalChallenges = Object.keys(challenges).length;
     overallProgress.textContent = `Challenges Completed: ${completedCount} / ${totalChallenges}`;
 }
 
+/**
+ * Displays the results overlay with a message, score, and options to retry or proceed.
+ * @param {string} message - The message to display (e.g., "Challenge Complete!").
+ * @param {number} score - The score achieved in the challenge (e.g., 1, 2, or 3 stars).
+ * @param {string} currentChallengeId - The ID of the challenge that was just completed.
+ * @param {string|null} nextChallengeId - The ID of the next challenge to unlock, or null if none.
+ */
 export function showResultsOverlay(message, score, currentChallengeId, nextChallengeId = null) {
     resultsMessage.textContent = message;
     resultsScore.textContent = `${score} / 3 Stars`;
@@ -221,6 +241,10 @@ export function showResultsOverlay(message, score, currentChallengeId, nextChall
     resultsOverlay.style.display = 'flex';
 }
 
+/**
+ * Updates the visual star rating based on the provided score.
+ * @param {number} score - The score (number of stars) to display.
+ */
 function updateStarRating(score) {
     const stars = starRating.querySelectorAll('.star');
     stars.forEach((star, index) => {
@@ -232,6 +256,10 @@ function updateStarRating(score) {
     });
 }
 
+/**
+ * Draws the Jansen Effect pressure graph on the canvas.
+ * The graph visualizes the pressure detected by `wallSensors`.
+ */
 function drawPressureGraph() {
     if (!jansenCheckbox.checked) return;
 

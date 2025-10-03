@@ -1,10 +1,15 @@
-// mouseTools.js
+/**
+ * @file Manages custom mouse interaction tools for the Matter.js simulation,
+ * including drawing static walls and creating a temporary vibrating body.
+ * @author Your Name <you@example.com>
+ */
+
 import { Mouse, MouseConstraint, Events, Bodies, World, Body } from 'matter-js';
+import { engine, render, world } from './simulation.js';
 
 let currentTool = 'drag';
 let mouseConstraint;
-let world;
-let render;
+
 let container;
 
 let startPoint = null;
@@ -12,13 +17,17 @@ let endPoint = null;
 let drawing = false;
 let vibrator = null;
 
-export function initMouseTools(engineInstance, renderInstance, worldInstance, containerInstance, toolRadios) {
-    world = worldInstance;
-    render = renderInstance;
+/**
+ * Initializes the mouse interaction tools. Sets up the Matter.js MouseConstraint
+ * and event listeners for custom tools like drawing walls and creating vibrators.
+ * @param {HTMLElement} containerInstance - The HTML element representing the simulation container.
+ * @param {NodeList} toolRadios - A NodeList of radio buttons for selecting mouse tools.
+ */
+export function initMouseTools(containerInstance, toolRadios) {
     container = containerInstance;
 
     const mouse = Mouse.create(render.canvas);
-    mouseConstraint = MouseConstraint.create(engineInstance, {
+    mouseConstraint = MouseConstraint.create(engine, {
         mouse: mouse,
         constraint: {
             stiffness: 0.2,
@@ -93,9 +102,9 @@ export function initMouseTools(engineInstance, renderInstance, worldInstance, co
         }
     });
 
-    Events.on(engineInstance, 'beforeUpdate', () => {
+    Events.on(engine, 'beforeUpdate', () => {
         if (vibrator) {
-            const time = engineInstance.timing.timestamp;
+            const time = engine.timing.timestamp;
             const newY = vibrator.position.y + Math.sin(time * 0.1) * 0.5;
             Body.setPosition(vibrator, { x: vibrator.position.x, y: newY });
         }

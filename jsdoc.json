@@ -1,0 +1,21 @@
+{
+    "source": {
+        "include": ["./", "challenges/", "docs/"],
+        "includePattern": ".js$",
+        "excludePattern": "(node_modules/|docs/roo-rules/)"
+    },
+    "plugins": [],
+    "templates": {
+        "cleverLinks": false,
+        "monospaceLinks": false,
+        "default": {
+            "outputSourceFiles": true
+        }
+    },
+    "opts": {
+        "encoding": "utf8",
+        "destination": "./docs/api/",
+        "recurse": true,
+        "verbose": true
+    }
+}

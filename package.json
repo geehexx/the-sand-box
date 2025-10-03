@@ -1,0 +1,17 @@
+{
+  "name": "the-sand-box",
+  "version": "1.0.0",
+  "description": "A physics simulation and challenge platform.",
+  "main": "main.js",
+  "scripts": {
+    "docs": "jsdoc -c jsdoc.json",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.36.0",
+    "eslint": "^9.36.0",
+    "globals": "^16.4.0",
+    "husky": "^9.1.7",
+    "jsdoc": "^4.0.4"
+  }
+}

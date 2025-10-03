@@ -1,5 +1,7 @@
-// simulation.js
-// This file will handle the Matter.js physics engine, world, and rendering.
+/**
+ * @file Manages the Matter.js physics simulation, including the engine, world, and rendering.
+ * @author Your Name <you@example.com>
+ */
 
 import { Engine, Render, Runner, World, Bodies, Events } from 'matter-js';
 import { eventEmitter } from './EventEmitter.js';
@@ -9,8 +11,12 @@ const world = engine.world;
 let render;
 let runner;
 let container;
-const wallSensors = []; // Exported for access in main.js
+const wallSensors = [];
 
+/**
+ * Initializes the Matter.js simulation, including the renderer, runner, and event listeners.
+ * @param {HTMLElement} simulationContainer - The HTML element to render the simulation within.
+ */
 export function initSimulation(simulationContainer) {
     container = simulationContainer;
 
@@ -28,18 +34,32 @@ export function initSimulation(simulationContainer) {
     Render.run(render);
     runner = Runner.create();
     Runner.run(runner, engine);
-
-    // CORE-01.1: Handle Page Visibility to Pause/Resume Simulation
-    document.addEventListener('visibilitychange', () => {
-        if (document.hidden) {
-            Runner.stop(runner);
-            eventEmitter.emit('simulation:paused');
-        } else {
-            Runner.run(runner, engine);
-            eventEmitter.emit('simulation:resumed');
-        }
+    eventEmitter.on('ui:gravityChanged', (data) => {
+        engine.gravity.y = data.y;
     });
 
+    eventEmitter.on('ui:frictionChanged', (data) => {
+        // This will need to be handled in main.js for new particles
+        // and potentially for existing particles if a global update is desired.
+        // For now, we'll just acknowledge the event.
+        console.log(`Friction changed to: ${data.friction}`);
+    });
+
+    eventEmitter.on('ui:pauseSimulation', () => {
+        Runner.stop(runner);
+    });
+
+    eventEmitter.on('ui:resumeSimulation', () => {
+        Runner.run(runner, engine);
+    });
+
+    eventEmitter.on('ui:resetSimulation', () => {
+        World.clear(world, false);
+        setupStaticEnvironment();
+        // Re-add particles if needed, or let main.js handle it.
+    });
+
+    
     // Emit force chain data after each update
     Events.on(engine, 'afterUpdate', () => {
         const forceChainData = calculateForceChains(engine.pairs.list);
@@ -47,6 +67,11 @@ export function initSimulation(simulationContainer) {
     });
 }
 
+/**
+ * Calculates force chains based on active collisions in the Matter.js world.
+ * @param {Array<Object>} pairs - An array of collision pairs from the Matter.js engine.
+ * @returns {Array<Object>} An array of force chain data, each with x1, y1, x2, y2 coordinates.
+ */
 function calculateForceChains(pairs) {
     const forceChains = [];
     const maxForce = 5; 
@@ -73,6 +98,10 @@ function calculateForceChains(pairs) {
     return forceChains;
 }
 
+/**
+ * Sets up the static environment for the simulation, including ground, containing walls, and Jansen Effect sensors.
+ * Emits a 'simulation:staticEnvironmentReady' event with wall sensor data when complete.
+ */
 export function setupStaticEnvironment() {
     const ground = Bodies.rectangle(container.clientWidth / 2, container.clientHeight - 25, container.clientWidth, 50, { isStatic: true });
     
@@ -93,6 +122,7 @@ export function setupStaticEnvironment() {
     const containingRightWall = Bodies.rectangle(container.clientWidth, container.clientHeight / 2, 1, container.clientHeight, { isStatic: true });
 
     World.add(world, [ground, containingLeftWall, containingRightWall]);
+    eventEmitter.emit('simulation:staticEnvironmentReady', { wallSensors: wallSensors });
 }
 
-export { engine, world, render, runner, wallSensors };
+export { engine, world, render, runner };

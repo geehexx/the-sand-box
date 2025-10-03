@@ -1,0 +1,4 @@
+# Project Debug Rules (Non-Obvious Only)
+- **Duplicated Visibility Logic:** Both `main.js` and `simulation.js` contain `document.addEventListener('visibilitychange')` for pausing/resuming the simulation. This could lead to unexpected behavior if not synchronized.
+- **Matter.js Engine/World Reset:** The `resetButton` in `ui.js` completely clears and recreates the Matter.js engine and world. When debugging, be aware that references to old engine/world objects will become invalid after a reset.
+- **Jansen Effect Pressure Calculation:** Pressure for the Jansen Effect is calculated in `ui.js` based on `wallSensors` from `simulation.js`. Debugging pressure values should involve inspecting both files.

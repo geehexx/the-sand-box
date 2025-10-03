@@ -1,0 +1,3 @@
+# Project Coding Rules (Non-Obvious Only)
+- **Duplicated Visibility Logic:** Both `main.js` and `simulation.js` contain `document.addEventListener('visibilitychange')` for pausing/resuming the simulation. This could be consolidated.
+- **UI-Simulation Coupling:** `ui.js` directly accesses and manipulates Matter.js components and simulation state via exported functions/variables from `simulation.js` and parameters passed during `setupUI`.

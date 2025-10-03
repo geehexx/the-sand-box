@@ -143,6 +143,31 @@
                 <button class="tooltip-btn" data-tooltip="jansen-effect-info">What is the Jansen Effect?</button>
                 <button class="tooltip-btn" data-tooltip="liquefaction-info">What is Liquefaction?</button>
             </div>
+            <div id="challenge-panel" style="display: none; background-color: #2c3e50; padding: 15px; margin-top: 20px; border-radius: 5px;">
+                <h3>Current Challenge: <span id="challenge-title"></span></h3>
+                <p>Objective: <span id="challenge-objective"></span></p>
+                <p>Progress: <span id="challenge-progress"></span></p>
+                <button id="challenge-reset">Restart Challenge</button>
+                <button id="challenge-exit">Exit Challenge</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Post-Challenge Results Overlay -->
+    <div id="results-overlay" class="tooltip-overlay">
+        <div class="tooltip-content">
+            <span class="close-btn" id="results-close-btn">&times;</span>
+            <h3>Challenge Complete!</h3>
+            <p id="results-message"></p>
+            <div id="star-rating">
+                <span class="star" data-value="1">&#9733;</span>
+                <span class="star" data-value="2">&#9733;</span>
+                <span class="star" data-value="3">&#9733;</span>
+            </div>
+            <p>Score: <span id="results-score"></span></p>
+            <button id="results-retry-btn">Retry Challenge</button>
+            <button id="results-next-btn" style="display: none;">Next Challenge</button>
+            <button id="results-menu-btn">Return to Menu</button>
         </div>
     </div>
 
@@ -169,347 +194,6 @@
         </div>
     </div>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.18.0/matter.min.js"></script>
-    <script>
-        // CORE-01: Engine and Renderer Setup
-        const { Engine, Render, Runner, World, Bodies, Mouse, MouseConstraint, Events, Pairs, Body } = Matter;
-
-        const engine = Engine.create();
-        const world = engine.world;
-
-        const container = document.getElementById('simulation-container');
-
-        const render = Render.create({
-            element: container,
-            engine: engine,
-            options: {
-                width: container.clientWidth,
-                height: container.clientHeight,
-                wireframes: false,
-                background: '#2c3e50'
-            }
-        });
-
-        Render.run(render);
-        const runner = Runner.create();
-        Runner.run(runner, engine);
-
-        // CORE-02: Static Container Environment (Modified for VIZ-02)
-        const ground = Bodies.rectangle(container.clientWidth / 2, container.clientHeight - 25, container.clientWidth, 50, { isStatic: true });
-        
-        // Create sensor walls for Jansen Effect
-        const wallSensors = [];
-        const numSensors = 20;
-        const sensorHeight = container.clientHeight / numSensors;
-        for (let i = 0; i < numSensors; i++) {
-            const y = sensorHeight * i + sensorHeight / 2;
-            const leftSensor = Bodies.rectangle(5, y, 10, sensorHeight, { isStatic: true, isSensor: true, label: `sensor-left-${i}` });
-            const rightSensor = Bodies.rectangle(container.clientWidth - 5, y, 10, sensorHeight, { isStatic: true, isSensor: true, label: `sensor-right-${i}` });
-            wallSensors.push({ left: leftSensor, right: rightSensor, pressure: 0 });
-            World.add(world, [leftSensor, rightSensor]);
-        }
-        
-        // Add thin containing walls that are not sensors
-        const containingLeftWall = Bodies.rectangle(0, container.clientHeight / 2, 1, container.clientHeight, { isStatic: true });
-        const containingRightWall = Bodies.rectangle(container.clientWidth, container.clientHeight / 2, 1, container.clientHeight, { isStatic: true });
-
-        World.add(world, [ground, containingLeftWall, containingRightWall]);
-
-        // CORE-03: Dynamic Grain Particle System
-        setInterval(() => {
-            const x = Math.random() * container.clientWidth;
-            const particle = Bodies.circle(x, -30, 5, {
-                friction: currentFriction,
-                restitution: 0.4,
-                density: 0.1
-            });
-            World.add(world, particle);
-        }, 100);
-
-        // UI-02: UI Control Panel Implementation
-        let isRunning = true;
-        let currentFriction = 0.05;
-
-        const gravityInput = document.getElementById('gravity');
-        const frictionInput = document.getElementById('friction');
-        const playPauseButton = document.getElementById('play-pause');
-        const resetButton = document.getElementById('reset');
-
-        // Gravity control
-        gravityInput.addEventListener('input', (event) => {
-            engine.world.gravity.y = parseFloat(event.target.value);
-        });
-
-        // Friction control (for new particles)
-        frictionInput.addEventListener('input', (event) => {
-            currentFriction = parseFloat(event.target.value);
-        });
-
-        // Play/Pause control
-        playPauseButton.addEventListener('click', () => {
-            isRunning = !isRunning;
-            if (isRunning) {
-                Runner.run(runner, engine);
-                playPauseButton.textContent = 'Pause';
-            } else {
-                Runner.stop(runner);
-                playPauseButton.textContent = 'Play';
-            }
-        });
-
-        // Reset control
-        resetButton.addEventListener('click', () => {
-            // Get all bodies except the static container walls and remove them
-            const bodiesToRemove = World.allBodies(world).filter(body => !body.isStatic);
-            World.remove(world, bodiesToRemove);
-            // Reset pressure on sensors
-            wallSensors.forEach(sensor => sensor.pressure = 0);
-        });
-
-        // VIZ-01: Real-time Force Chain Visualization
-        let showForceChains = false;
-        const forceChainsCheckbox = document.getElementById('force-chains');
-
-        forceChainsCheckbox.addEventListener('change', (event) => {
-            showForceChains = event.target.checked;
-        });
-
-        Events.on(render, 'afterRender', () => {
-            if (!showForceChains) return;
-
-            const context = render.context;
-            const pairs = engine.pairs.list;
-
-            context.beginPath();
-
-            for (let i = 0; i < pairs.length; i++) {
-                const pair = pairs[i];
-                if (!pair.isActive) continue;
-
-                const collision = pair.collision;
-                for (let j = 0; j < collision.supports.length; j++) {
-                    const support = collision.supports[j];
-                    const force = Math.min(collision.depth * 0.2, 5); // Cap force for visualization
-
-                    if (force < 0.5) continue; // Don't draw very weak forces
-
-                    context.moveTo(support.x, support.y);
-                    context.lineTo(support.x - collision.normal.x * force, support.y - collision.normal.y * force);
-                }
-            }
-            
-            context.strokeStyle = 'rgba(255, 255, 0, 0.7)';
-            context.lineWidth = 1.5;
-            context.stroke();
-        });
-
-        // VIZ-02: Jansen Effect Pressure Graph
-        const jansenCheckbox = document.getElementById('jansen-effect');
-        const graphContainer = document.getElementById('pressure-graph-container');
-        const graphCanvas = document.getElementById('pressure-graph');
-        const graphCtx = graphCanvas.getContext('2d');
-
-        jansenCheckbox.addEventListener('change', (event) => {
-            graphContainer.style.display = event.target.checked ? 'block' : 'none';
-        });
-
-        Events.on(engine, 'beforeUpdate', () => {
-            // Decay pressure over time
-            wallSensors.forEach(sensor => sensor.pressure *= 0.98);
-        });
-
-        Events.on(engine, 'collisionActive', (event) => {
-            const pairs = event.pairs;
-            for (let i = 0; i < pairs.length; i++) {
-                const pair = pairs[i];
-                const bodyA = pair.bodyA;
-                const bodyB = pair.bodyB;
-
-                wallSensors.forEach((sensor, index) => {
-                    if (bodyA === sensor.left || bodyA === sensor.right || bodyB === sensor.left || bodyB === sensor.right) {
-                        sensor.pressure += pair.collision.depth * 0.1;
-                    }
-                });
-            }
-        });
-
-        function drawPressureGraph() {
-            if (!jansenCheckbox.checked) return;
-
-            graphCtx.clearRect(0, 0, graphCanvas.width, graphCanvas.height);
-            const maxPressure = Math.max(...wallSensors.map(s => s.pressure), 1); // Avoid division by zero
-
-            graphCtx.fillStyle = 'rgba(236, 240, 241, 0.8)';
-            for (let i = 0; i < wallSensors.length; i++) {
-                const sensor = wallSensors[i];
-                const barWidth = (sensor.pressure / maxPressure) * graphCanvas.width;
-                const y = (i / wallSensors.length) * graphCanvas.height;
-                const barHeight = graphCanvas.height / wallSensors.length;
-                graphCtx.fillRect(0, y, barWidth, barHeight);
-            }
-        }
-
-        Events.on(render, 'afterRender', drawPressureGraph);
-
-        // UI-03: Interactive Mouse Tools
-        const mouse = Mouse.create(render.canvas);
-        const mouseConstraint = MouseConstraint.create(engine, {
-            mouse: mouse,
-            constraint: {
-                stiffness: 0.2,
-                render: {
-                    visible: false
-                }
-            }
-        });
-
-        World.add(world, mouseConstraint);
-
-        let currentTool = 'drag';
-        const toolRadios = document.querySelectorAll('input[name="mouse-tool"]');
-        toolRadios.forEach(radio => {
-            radio.addEventListener('change', () => {
-                currentTool = radio.value;
-                mouseConstraint.collisionFilter.mask = (currentTool === 'drag') ? 0xFFFFFFFF : 0x00000000;
-            });
-        });
-        
-        let startPoint = null;
-        let endPoint = null;
-        let drawing = false;
-        let vibrator = null;
-
-        Events.on(render.canvas, 'mousedown', (event) => {
-            if (currentTool === 'draw') {
-                startPoint = { x: event.offsetX, y: event.offsetY };
-                drawing = true;
-            } else if (currentTool === 'vibrate') {
-                if (vibrator) {
-                    World.remove(world, vibrator);
-                }
-                vibrator = Bodies.rectangle(event.offsetX, event.offsetY, 100, 20, { isStatic: true });
-                World.add(world, vibrator);
-                
-                // Remove vibrator after a few seconds
-                setTimeout(() => {
-                    if (vibrator) {
-                        World.remove(world, vibrator);
-                        vibrator = null;
-                    }
-                }, 5000);
-            }
-        });
-
-        Events.on(render.canvas, 'mousemove', (event) => {
-            if (!drawing) return;
-            endPoint = { x: event.offsetX, y: event.offsetY };
-        });
-
-        Events.on(render.canvas, 'mouseup', (event) => {
-            if (!drawing) return;
-            drawing = false;
-            if (startPoint && endPoint) {
-                const width = Math.abs(endPoint.x - startPoint.x);
-                const height = Math.abs(endPoint.y - startPoint.y);
-                if (width > 5 && height > 5) { // Avoid creating tiny walls
-                    const newWall = Bodies.rectangle(
-                        (startPoint.x + endPoint.x) / 2,
-                        (startPoint.y + endPoint.y) / 2,
-                        width,
-                        height,
-                        { isStatic: true }
-                    );
-                    World.add(world, newWall);
-                }
-            }
-            startPoint = null;
-            endPoint = null;
-        });
-        
-        Events.on(render, 'afterRender', () => {
-            if (drawing && startPoint && endPoint) {
-                const context = render.context;
-                context.beginPath();
-                context.rect(startPoint.x, startPoint.y, endPoint.x - startPoint.x, endPoint.y - startPoint.y);
-                context.strokeStyle = 'rgba(255, 255, 255, 0.7)';
-                context.lineWidth = 1;
-                context.stroke();
-            }
-        });
-
-        // Add vibration logic to the engine's update loop
-        Events.on(engine, 'beforeUpdate', () => {
-            if (vibrator) {
-                // Oscillate the vibrator body
-                const time = engine.timing.timestamp;
-                const newY = vibrator.position.y + Math.sin(time * 0.1) * 0.5;
-                Body.setPosition(vibrator, { x: vibrator.position.x, y: newY });
-            }
-        });
-
-        // GAME-01: Challenge Mode Framework
-        const challenges = {
-            arch: {
-                description: "Build an arch that can support its own weight.",
-                setup: () => {
-                    const boxA = Bodies.rectangle(container.clientWidth / 2 - 50, container.clientHeight - 100, 20, 100, { isStatic: true });
-                    const boxB = Bodies.rectangle(container.clientWidth / 2 + 50, container.clientHeight - 100, 20, 100, { isStatic: true });
-                    World.add(world, [boxA, boxB]);
-                }
-            },
-            funnel: {
-                description: "Create a funnel to guide the particles.",
-                setup: () => {
-                    const funnelA = Bodies.rectangle(container.clientWidth / 2 - 100, container.clientHeight / 2, 200, 20, { isStatic: true, angle: Math.PI * 0.15 });
-                    const funnelB = Bodies.rectangle(container.clientWidth / 2 + 100, container.clientHeight / 2, 200, 20, { isStatic: true, angle: -Math.PI * 0.15 });
-                    World.add(world, [funnelA, funnelB]);
-                }
-            }
-        };
-
-        const loadChallengeButton = document.getElementById('load-challenge');
-        const challengeSelect = document.getElementById('challenge-select');
-
-        loadChallengeButton.addEventListener('click', () => {
-            const selectedChallenge = challengeSelect.value;
-            if (challenges[selectedChallenge]) {
-                // First, reset the world
-                resetButton.click();
-                // Then, set up the challenge
-                challenges[selectedChallenge].setup();
-            }
-        });
-
-        // EDU-01: Educational Tooltips
-        const tooltipButtons = document.querySelectorAll('.tooltip-btn');
-        const closeButtons = document.querySelectorAll('.close-btn');
-        const overlays = document.querySelectorAll('.tooltip-overlay');
-
-        tooltipButtons.forEach(button => {
-            button.addEventListener('click', () => {
-                const tooltipId = button.getAttribute('data-tooltip');
-                document.getElementById(tooltipId).style.display = 'flex';
-            });
-        });
-
-        const closeAllTooltips = () => {
-            overlays.forEach(overlay => {
-                overlay.style.display = 'none';
-            });
-        };
-
-        closeButtons.forEach(button => {
-            button.addEventListener('click', closeAllTooltips);
-        });
-        
-        // Also close tooltips if user clicks on the dark overlay area
-        overlays.forEach(overlay => {
-            overlay.addEventListener('click', (event) => {
-                if (event.target === overlay) {
-                    closeAllTooltips();
-                }
-            });
-        });
-    </script>
+    <script type="module" src="main.js"></script>
 </body>
 </html>

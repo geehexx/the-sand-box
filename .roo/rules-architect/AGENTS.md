@@ -1,0 +1,5 @@
+# Project Architecture Rules (Non-Obvious Only)
+- **UI-Simulation Coupling:** `ui.js` directly accesses and manipulates Matter.js components and simulation state via exported functions/variables from `simulation.js` and parameters passed during `setupUI`. This creates a tight coupling that should be considered when making architectural changes.
+- **Duplicated Visibility Logic:** Both `main.js` and `simulation.js` contain `document.addEventListener('visibilitychange')` for pausing/resuming the simulation. This duplication could lead to inconsistencies and should be consolidated into a single, authoritative source.
+- **Matter.js Engine/World Reset:** The `resetButton` in `ui.js` completely clears and recreates the Matter.js engine and world. Any architectural decisions relying on persistent Matter.js objects across resets need to account for this behavior.
+- **Jansen Effect Sensors:** The `wallSensors` array in `simulation.js` is a custom implementation for the Jansen Effect visualization in `ui.js`. This tightly coupled data flow is a key architectural pattern for this feature.

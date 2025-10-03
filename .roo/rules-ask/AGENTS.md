@@ -1,0 +1,4 @@
+# Project Documentation Rules (Non-Obvious Only)
+- **UI-Simulation Coupling:** `ui.js` directly accesses and manipulates Matter.js components and simulation state via exported functions/variables from `simulation.js` and parameters passed during `setupUI`. This tight coupling means understanding UI behavior often requires examining `simulation.js`.
+- **Challenge Structure:** Challenges are defined as objects with `setup`, `checkWinCondition`, and `calculateScore` methods. To understand a challenge's logic, refer to its specific file in the `challenges/` directory.
+- **Jansen Effect Visualization:** The Jansen Effect graph in `ui.js` relies on `wallSensors` data from `simulation.js`. The visualization logic is entirely within `ui.js`, but the data source is `simulation.js`.

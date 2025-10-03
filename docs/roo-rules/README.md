@@ -28,6 +28,9 @@ This document provides an overview of the "Roo Rules" – internal conventions a
 - Variable naming: `camelCase`.
 - Constants: `UPPER_CASE` for global constants (e.g., `Math.PI`).
 
+## Tool Usage
+- **MCP Tool Strategy:** A hybrid approach should be used for Git operations. See [Tool Usage Best Practices](tool-usage.md) for details.
+
 ## Version Control
 - **Git MV Usage:** Always use `git mv` for file renames and moves to preserve file history. See [Version Control Best Practices](version-control.md) for details.
 

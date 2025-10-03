@@ -10,7 +10,9 @@
       "alwaysAllow": [
         "git_status",
         "git_add",
-        "git_commit"
+        "git_commit",
+        "git_log",
+        "git_show"
       ]
     }
   }

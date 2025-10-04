@@ -6,10 +6,10 @@
 import { Engine, Render, Runner, World, Bodies, Events } from 'matter-js';
 import { eventEmitter } from './EventEmitter.js';
 
-const engine = Engine.create();
-const world = engine.world;
-let render;
-let runner;
+export const engine = Engine.create();
+export const world = engine.world;
+export let render;
+export let runner;
 let container;
 const wallSensors = [];
 
@@ -124,5 +124,3 @@ export function setupStaticEnvironment() {
     World.add(world, [ground, containingLeftWall, containingRightWall]);
     eventEmitter.emit('simulation:staticEnvironmentReady', { wallSensors: wallSensors });
 }
-
-export { engine, world, render, runner };

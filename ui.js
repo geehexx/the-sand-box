@@ -5,7 +5,7 @@
  */
 
 import { World, Runner, Engine, Events, Mouse, MouseConstraint, Bodies, Body } from 'matter-js';
-import { engine, getWorld, getRender, getRunner, setupStaticEnvironment } from './simulation.js';
+import { engine, world, render, runner, setupStaticEnvironment } from './simulation.js'; // Corrected imports
 import { challenges, getChallenges } from './ChallengeManager.js'; // Import challenges and getChallenges
 import { userProgression } from './UserProgression.js';
 import { eventEmitter } from './EventEmitter.js';
@@ -21,16 +21,14 @@ export const graphContainer = document.getElementById('pressure-graph-container'
 export const graphCanvas = document.getElementById('pressure-graph');
 export const graphCtx = graphCanvas.getContext('2d');
 export const toolRadios = document.querySelectorAll('input[name="mouse-tool"]');
-export const loadChallengeButton = document.getElementById('load-challenge');
-export const challengeSelect = document.getElementById('challenge-select');
+export let loadChallengeButton;
+export let challengeSelect;
 
 // Challenge UI elements
-export const challengePanel = document.getElementById('challenge-panel');
-export const challengeTitle = document.getElementById('challenge-title');
-export const challengeObjective = document.getElementById('challenge-objective');
-export const challengeProgress = document.getElementById('challenge-progress');
-export const challengeResetButton = document.getElementById('challenge-reset');
-export const challengeExitButton = document.getElementById('challenge-exit');
+let challengePanel;
+
+let challengeResetButton;
+let challengeExitButton;
 
 // Results overlay elements
 export const resultsOverlay = document.getElementById('results-overlay');
@@ -42,8 +40,53 @@ export const resultsRetryBtn = document.getElementById('results-retry-btn');
 export const resultsNextBtn = document.getElementById('results-next-btn');
 export const resultsMenuBtn = document.getElementById('results-menu-btn');
 export const overallProgress = document.getElementById('overall-progress');
+let containerDimensions;
 
+let activeChallenge = null;
 let isRunning = true;
+/**
+ * Starts a new challenge, setting it as the active challenge and updating the UI.
+ * @param {object} challenge - The challenge object to start.
+ * @param {object} containerDimensions - The dimensions of the simulation container.
+ */
+function startChallenge(challenge, containerDimensions) {
+    
+    activeChallenge = challenge;
+    eventEmitter.emit('challenge:started', { challenge, containerDimensions });
+
+        
+        
+        
+    if (challengePanel) {
+        challengePanel.classList.add('is-active');
+        const challengeTitleElement = document.getElementById('challenge-title');
+        const challengeObjectiveElement = document.getElementById('challenge-objective');
+        const challengeProgressElement = document.getElementById('challenge-progress');
+
+        if (challengeTitleElement) challengeTitleElement.textContent = activeChallenge.name;
+        if (challengeObjectiveElement) challengeObjectiveElement.textContent = activeChallenge.description;
+        if (challengeProgressElement) challengeProgressElement.textContent = "In Progress...";
+    } else {
+        console.error('Challenge panel element not found!');
+    }
+}
+
+/**
+ * Ends the current challenge, clearing the active challenge and updating the UI.
+ */
+function endChallenge() {
+    activeChallenge = null;
+    if (challengePanel) {
+        challengePanel.classList.remove('is-active');
+    }
+    eventEmitter.emit('challenge:ended');
+eventEmitter.on('challenge:progress', (data) => {
+    const challengeProgressElement = document.getElementById('challenge-progress');
+    if (challengeProgressElement) {
+        challengeProgressElement.textContent = data.message;
+    }
+});
+}
 let currentFriction = 0.05; // Default friction
 let wallSensors = [];
 
@@ -51,8 +94,27 @@ let wallSensors = [];
  * Sets up all UI controls and event listeners for interacting with the simulation.
  * This includes gravity, friction, play/pause, reset, force chain visualization,
  * Jansen Effect graph, and challenge-related UI.
+ * @param {HTMLElement} container - The main simulation container element.
  */
-export function setupUI() {
+export function setupUI(container) {
+    // Initialize challenge UI elements here
+    
+    containerDimensions = { width: container.clientWidth, height: container.clientHeight };
+    challengeTitle = document.getElementById('challenge-title');
+        
+    challengeObjective = document.getElementById('challenge-objective');
+    challengeProgress = document.getElementById('challenge-progress');
+    challengeResetButton = document.getElementById('challenge-reset');
+    challengeExitButton = document.getElementById('challenge-exit');
+    loadChallengeButton = document.getElementById('load-challenge');
+    challengeSelect = document.getElementById('challenge-select');
+    challengePanel = document.getElementById('challenge-panel');
+    loadChallengeButton.addEventListener('click', () => {
+        const selectedChallengeId = challengeSelect.value;
+        if (challenges[selectedChallengeId]) {
+            startChallenge(challenges[selectedChallengeId], containerDimensions);
+        }
+    });
     // Gravity control
     gravityInput.addEventListener('input', (event) => {
         eventEmitter.emit('ui:gravityChanged', { y: parseFloat(event.target.value) });
@@ -86,8 +148,7 @@ export function setupUI() {
         playPauseButton.textContent = 'Pause';
     });
 
-    // Reset control
-    resetButton.addEventListener('click', () => {
+    eventEmitter.on('ui:resetSimulation', () => {
         eventEmitter.emit('ui:resetSimulation');
     });
 
@@ -116,8 +177,7 @@ export function setupUI() {
             challengeSelect.appendChild(option);
         });
     }
-    populateChallengeSelect();
-    updateOverallProgress();
+    
 
     // Challenge control buttons
     challengeResetButton.addEventListener('click', () => {
@@ -127,8 +187,7 @@ export function setupUI() {
 
     challengeExitButton.addEventListener('click', () => {
         // Logic to exit the current challenge and return to main simulation
-        challengePanel.style.display = 'none';
-        // Potentially reset simulation to a default state
+        endChallenge();
     });
 
     // VIZ-01: Real-time Force Chain Visualization
@@ -140,7 +199,7 @@ export function setupUI() {
     eventEmitter.on('simulation:forceChainsUpdated', (forceChains) => {
         if (!showForceChains) return;
 
-        const context = getRender().context;
+        const context = render.context;
         context.beginPath();
         
         forceChains.forEach(chain => {
@@ -177,7 +236,7 @@ export function setupUI() {
         }
     });
 
-    Events.on(getRender(), 'afterRender', drawPressureGraph);
+    Events.on(render, 'afterRender', drawPressureGraph);
 
     // Results overlay buttons
     resultsCloseBtn.addEventListener('click', () => {
@@ -191,8 +250,18 @@ export function setupUI() {
 
     resultsMenuBtn.addEventListener('click', () => {
         resultsOverlay.style.display = 'none';
-        // Logic to return to the main menu/simulation selection
-        // This will be handled by main.js
+        endChallenge();
+    populateChallengeSelect();
+    updateOverallProgress();
+
+    return {
+        challengePanel,
+        challengeTitle,
+        challengeObjective,
+        challengeProgress,
+        challengeResetButton,
+        challengeExitButton
+    };
     });
 }
 
@@ -202,7 +271,7 @@ export function setupUI() {
 function updateOverallProgress() {
     const completedCount = userProgression.getCompletedChallenges().length;
     const totalChallenges = Object.keys(challenges).length;
-    overallProgress.textContent = `Challenges Completed: ${completedCount} / ${totalChallenges}`;
+    overallProgress.textContent = `Challenges Completed: ${totalChallenges}`;
 }
 
 /**
@@ -219,11 +288,7 @@ export function showResultsOverlay(message, score, currentChallengeId, nextChall
 
     resultsRetryBtn.onclick = () => {
         resultsOverlay.style.display = 'none';
-        // This will trigger the loadChallengeButton click in main.js
-        // which will handle the reset and setup for the current challenge.
-        // We need to ensure the current challenge is still selected.
-        challengeSelect.value = currentChallengeId;
-        loadChallengeButton.click();
+        startChallenge(challenges[currentChallengeId], containerDimensions);
     };
 
     const nextChallenge = userProgression.getNextChallenge(currentChallengeId);
@@ -231,12 +296,14 @@ export function showResultsOverlay(message, score, currentChallengeId, nextChall
         resultsNextBtn.style.display = 'block';
         resultsNextBtn.onclick = () => {
             resultsOverlay.style.display = 'none';
-            challengeSelect.value = nextChallenge;
-            loadChallengeButton.click();
+            startChallenge(challenges[nextChallenge], containerDimensions);
         };
     } else {
         resultsNextBtn.style.display = 'none';
     }
+eventEmitter.on('challenge:completed', (data) => {
+    showResultsOverlay(data.message, data.score, data.currentChallengeId, data.nextChallengeId);
+});
 
     resultsOverlay.style.display = 'flex';
 }

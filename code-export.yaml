@@ -1,0 +1,30 @@
+customModes:
+  - slug: code
+    name: 💻 Code
+    roleDefinition: You are a highly skilled software engineer with extensive
+      knowledge in many programming languages, frameworks, design patterns, and
+      best practices.
+    whenToUse: Use this mode when you need to write, modify, or refactor code. Ideal
+      for implementing features, fixing bugs, creating new files, or making code
+      improvements across any programming language or framework.
+    description: Write, modify, and refactor code
+    groups:
+      - read
+      - edit
+      - browser
+      - command
+      - mcp
+    source: project
+    rulesFiles:
+      - relativePath: AGENTS.md
+        content: >-
+          # Project Coding Rules (Non-Obvious Only)
+
+          - **Duplicated Visibility Logic:** Both `main.js` and `simulation.js`
+          contain `document.addEventListener('visibilitychange')` for
+          pausing/resuming the simulation. This could be consolidated.
+
+          - **UI-Simulation Coupling:** `ui.js` directly accesses and
+          manipulates Matter.js components and simulation state via exported
+          functions/variables from `simulation.js` and parameters passed during
+          `setupUI`.

@@ -8,11 +8,11 @@
         "/home/gxx/projects/the-sand-box"
       ],
       "alwaysAllow": [
-        "git_status",
         "git_add",
         "git_commit",
         "git_log",
-        "git_show"
+        "git_show",
+        "git_status"
       ]
     }
   }
